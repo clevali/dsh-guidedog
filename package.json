@@ -1,6 +1,6 @@
 {
   "name": "dsh-guidedog",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A guide dog for text-only DeepSeek Harness models: when the selected model cannot see images, an image-capable model describes them first and the selected model continues — with an honest disclosure of who saw what. No model switching.",
   "keywords": [
     "deepseek",
