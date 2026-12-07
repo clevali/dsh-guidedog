@@ -1,0 +1,26 @@
+- insert:
+    - id: guidedog
+      name: 'dsh-guidedog'
+      config:
+        # Master switch for the plugin row.
+        enabled: true
+        # Vision route. Leave both empty to auto-pick the first model whose
+        # catalog declares image input. Set them to pin one route.
+        visionProvider: ''
+        visionModel: ''
+        # Bridge at most this many images per request; above the cap the
+        # request falls back to the built-in text-only placeholders.
+        maxImages: 16
+        # Concurrent vision description calls.
+        concurrency: 4
+        # maxTokens for one vision description call.
+        maxTokens: 4096
+        # Recognition prompt; {index} and {total} are substituted per image.
+        describePrompt: '你是视觉识别引擎。用户正在与一个纯文本模型对话，你将代替它查看这张图片（第{index}张，共{total}张）。请输出结构化识别结果：1) 图中所有可见文字尽量原样转录（报错信息、代码、路径、按钮文案优先）；2) UI 布局、元素、颜色等视觉要素；3) 其他与任务相关的细节。直接输出识别内容，不要寒暄。'
+        # Honest disclosure: the bridged answer tells the user which model
+        # cannot see images and which model did the seeing.
+        disclose: true
+        # Disclosure instruction injected into the system prompt of the
+        # bridged request. Placeholders: {textModel} {visionModel}
+        # {visionProvider}.
+        discloseTemplate: '【视觉桥接提示】用户当前选择的模型 {textModel} 不支持图片输入；本条消息中的图片已由视觉模型 {visionModel}（provider: {visionProvider}）代为识别。请在回答开头用一句简短自然的话向用户说明这一点（例如："注：{textModel} 不支持图片，图片内容由 {visionModel} 识别"），然后正常回答用户的问题。本次回答说明一次即可。'

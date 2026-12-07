@@ -1,0 +1,75 @@
+{
+  "name": "dsh-guidedog",
+  "version": "1.0.0",
+  "description": "A guide dog for text-only DeepSeek Harness models: when the selected model cannot see images, an image-capable model describes them first and the selected model continues — with an honest disclosure of who saw what. No model switching.",
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "guidedog",
+    "guide-dog",
+    "vision",
+    "image",
+    "text-only",
+    "bridge",
+    "multimodal",
+    "agent"
+  ],
+  "license": "MIT",
+  "author": "Li Xifan (https://github.com/clevali)",
+  "homepage": "https://github.com/clevali/dsh-guidedog#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/clevali/dsh-guidedog.git"
+  },
+  "bugs": {
+    "url": "https://github.com/clevali/dsh-guidedog/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "assets",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.js",
+    "prepack": "npm run build",
+    "pack:check": "npm pack --dry-run"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+  },
+  "packageManager": "pnpm@11.9.0",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@types/node": "^26.0.0",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/cordis": "^4.1.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
