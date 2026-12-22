@@ -11,6 +11,18 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Newest supported kernel: the build baseline committed in lib/.
+          - dsh: 0.3.0-rc.4
+            cordis: 4.2.1
+            primary: true
+          # Oldest supported kernel, kept working by the dual-shape adapter.
+          - dsh: 0.2.2-rc.5
+            cordis: 4.1.0
+            primary: false
     steps:
       - uses: actions/checkout@v4
 
@@ -25,10 +37,15 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Install DSH ${{ matrix.dsh }} kernel
+        if: matrix.primary != true
+        run: pnpm add -D @deepseek-ai/dsh-llm@${{ matrix.dsh }} @deepseek-ai/dsh-attachment@${{ matrix.dsh }} @deepseek-ai/cordis@${{ matrix.cordis }}
+
       - name: Build
         run: pnpm build
 
       - name: Committed build is current
+        if: matrix.primary == true
         run: git diff --exit-code -- lib
 
       - name: Test

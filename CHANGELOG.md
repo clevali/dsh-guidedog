@@ -1,5 +1,13 @@
 # 变更日志
 
+## 1.1.0（未发布）
+
+- **兼容 DSH 0.3.0 内核**：构建基线升级到 `@deepseek-ai/dsh-llm` 0.3.0-rc.4 与 `@deepseek-ai/cordis` 4.2.1，同时保留 0.2.x 支持，`engines.dsh` 为 `>=0.2.2-rc.5 <0.4.0-0`。
+- **适配器契约双兼容**：0.3.0 把 `ImageRequestTarget` 的 `maxBytes` 拆成硬上限 `maxImageBytes` 与偏好目标 `imageTargetBytes`。变体适配器的 `imageRequestTarget` 现在同时返回三个字段，取值统一为原图字节数（不做缩放），因此同一份实现同时满足两代内核。
+- 新增开发依赖 `@deepseek-ai/dsh-attachment`：`LlmAdapter` 的结构化实现在编译期才真正被校验。此前该类型无法解析、被 `skipLibCheck` 跳过，上述契约漂移不会让 `tsc` 报错。
+- **新增真实内核集成测试**（`test/kernel.test.js`）：启动真实 `LlmRuntime`，覆盖变体注册与目录投影、`resolveModelInfo` 元数据委托、`providerRetryPolicy` 委托、请求图片预算字段、`llm/stream` 瀑布端到端桥接、`prepareCall` 路径、`llm/adapters-updated` 触发的增量变体注册、卸载后路由释放（`NO_ADAPTER`）以及原生纯文本路由的桥接。
+- CI 改为双内核矩阵：0.3.0-rc.4（主基线，校验提交的 `lib/`）与 0.2.2-rc.5（兼容基线）各跑一遍完整测试套件。
+
 ## 1.0.2（2026-12-09）
 
 - 同步中文 README 文案：slogan 与「导盲犬做了什么」一节改为与新插件市场描述一致的表述。

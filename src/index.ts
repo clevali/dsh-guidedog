@@ -133,6 +133,19 @@ function digestOf(attachmentId: string): string {
 }
 
 /**
+ * 请求图片的目标预算，同时覆盖两代内核的 `ImageRequestTarget`：
+ * 0.2.x 读 `maxBytes`，0.3.0 拆成硬上限 `maxImageBytes` 与偏好目标
+ * `imageTargetBytes`。三个字段取同一个原图字节数，结构上同时满足两边。
+ */
+interface ImageTargetBudget {
+  readonly width: number
+  readonly height: number
+  readonly maxBytes: number
+  readonly maxImageBytes: number
+  readonly imageTargetBytes: number
+}
+
+/**
  * 导盲犬变体适配器：目录里声明 `[text, image]`（让客户端放行贴图），
  * stream 把请求委托回原 provider——`llm/stream` 监听器在委托处看到
  * 「真实纯文本模型 + 带图」即完成识别与改写。
@@ -163,9 +176,20 @@ class GuidedogVariantAdapter implements LlmAdapter {
     return undefined
   }
 
-  imageRequestTarget(_provider: string, _model: string, image: VisionImageRef): { width: number; height: number; maxBytes: number } {
+  imageRequestTarget(
+    _provider: string,
+    _model: string,
+    image: VisionImageRef,
+  ): ImageTargetBudget {
     // 保持默认：不做适配器侧缩放，交由运行时统一归一化。
-    return { width: image.width, height: image.height, maxBytes: image.bytes }
+    // 三个字节字段都取原图字节数：0.2.x 只看 maxBytes，0.3.0 看另外两个。
+    return {
+      width: image.width,
+      height: image.height,
+      maxBytes: image.bytes,
+      maxImageBytes: image.bytes,
+      imageTargetBytes: image.bytes,
+    }
   }
 
   async listModels(_provider: string): Promise<readonly LlmModelInfo[]> {

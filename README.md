@@ -84,7 +84,7 @@ This is the one-time step. The picker remembers the selection for the session.
 
    Leave `visionProvider`/`visionModel` empty and Guide dog auto-picks the first declared-image model, or pin the route explicitly.
 
-3. **DSH 0.2.2-rc.5 or newer** and **Node.js 24.9+** (the versions this release is built and tested against).
+3. **DSH 0.2.2-rc.5 or newer, up to and including 0.3.0** and **Node.js 24.9+**. Both kernel lines are built and tested: 0.3.0-rc.4 as the development baseline, 0.2.2-rc.5 for compatibility.
 
 ## Install
 
