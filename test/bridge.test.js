@@ -46,8 +46,8 @@ function makeHarness() {
     ],
   }
 
-  function emit(name) {
-    for (const listener of [...(listeners.get(name) ?? [])]) listener()
+  function emit(name, ...args) {
+    for (const listener of [...(listeners.get(name) ?? [])]) listener(...args)
   }
 
   async function* nativeStream(options) {
@@ -316,5 +316,67 @@ test('rebuilds a variant when the provider catalog changes', async () => {
 
   const models = await harness.llm.listModels('guidedog-text')
   assert.deepEqual(models.map(model => model.id), ['smart', 'smart-2'])
+  dispose()
+})
+
+test('refreshes a variant when a settings document changes the model list', async () => {
+  const harness = makeHarness()
+  const dispose = apply(harness.ctx, {})
+  await tick()
+
+  // The user edits the model list in settings; the host announces the document
+  // revision, not `llm/models-updated`.
+  harness.catalog.text.push({ provider: 'text', id: 'smart-2', name: 'Smart 2', inputModalities: ['text'] })
+  harness.emit('settings/document-updated', 'llm-pi-ai', 3)
+  await tick()
+  await tick()
+
+  const models = await harness.llm.listModels('guidedog-text')
+  assert.deepEqual(models.map(model => model.id), ['smart', 'smart-2'])
+  dispose()
+})
+
+test('tolerates catalog events with unexpected payloads and refreshes anyway', async () => {
+  const harness = makeHarness()
+  const dispose = apply(harness.ctx, {})
+  await tick()
+
+  // Kernels differ on the `llm/models-updated` payload: none, a provider id,
+  // or an object. All of them must act as a refresh signal.
+  harness.catalog.text.push({ provider: 'text', id: 'smart-2', name: 'Smart 2', inputModalities: ['text'] })
+  harness.emit('llm/models-updated', { provider: 'text', models: [] }, 'extra')
+  await tick()
+  await tick()
+
+  const models = await harness.llm.listModels('guidedog-text')
+  assert.deepEqual(models.map(model => model.id), ['smart', 'smart-2'])
+
+  // Credentials changed: the same provider's models may become usable.
+  harness.catalog.text.push({ provider: 'text', id: 'smart-3', name: 'Smart 3', inputModalities: ['text'] })
+  harness.emit('credentials/record-updated', 'credential:default')
+  await tick()
+  await tick()
+
+  assert.deepEqual(
+    (await harness.llm.listModels('guidedog-text')).map(model => model.id),
+    ['smart', 'smart-2', 'smart-3'],
+  )
+  dispose()
+})
+
+test('removes the variant when the catalog loses every text-only model', async () => {
+  const harness = makeHarness()
+  const dispose = apply(harness.ctx, {})
+  await tick()
+  assert.ok(harness.adapters.has('guidedog-text'))
+
+  harness.catalog.text = [
+    { provider: 'text', id: 'talk-vision', name: 'Talk Vision', inputModalities: ['text', 'image'] },
+  ]
+  harness.emit('settings/document-updated', 'llm-pi-ai', 4)
+  await tick()
+  await tick()
+
+  assert.equal(harness.adapters.has('guidedog-text'), false)
   dispose()
 })

@@ -270,3 +270,70 @@ test('kernel: a native text-only route is bridged once it carries images', async
 
   dispose()
 })
+
+test('kernel: a models-updated announcement refreshes the variant catalog', async () => {
+  const { ctx, text, eyes, dispose } = await bootKernel()
+
+  text.models.push(textModel('text', 'smart-2'))
+  ctx.emit('llm/models-updated', 'text')
+  await settle()
+
+  assert.equal(ctx.llm.listProviders().filter(provider => provider.id === 'guidedog-text').length, 1)
+  assert.deepEqual(
+    (await ctx.llm.listModels('guidedog-text')).map(model => model.id),
+    ['smart', 'smart-2'],
+  )
+
+  // The rebuilt variant still routes through the real waterfall.
+  const chunks = await collect(ctx.llm.stream(request('guidedog-text', [image()], { model: 'smart-2' })))
+  assert.equal(textOf(chunks), 'final answer')
+  assert.equal(eyes.calls.length, 1)
+  const final = text.calls.find(call => call.provider === 'text' && call.model === 'smart-2')
+  assert.ok(final)
+  assert.ok(final.messages.every(message => message.content.every(block => block.type !== 'image')))
+
+  dispose()
+})
+
+test('kernel: a settings document update refreshes variants without models-updated', async () => {
+  const { ctx, text, dispose } = await bootKernel()
+
+  // The host announces a settings revision when the user edits the model list;
+  // no `llm/models-updated` is emitted on that path.
+  text.models.push(textModel('text', 'smart-2'))
+  ctx.emit('settings/document-updated', 'llm-pi-ai', 2)
+  await settle()
+
+  assert.deepEqual(
+    (await ctx.llm.listModels('guidedog-text')).map(model => model.id),
+    ['smart', 'smart-2'],
+  )
+  dispose()
+})
+
+test('kernel: a payload-less catalog signal refreshes and can prune the variant', async () => {
+  const { ctx, text, dispose } = await bootKernel()
+
+  // Older kernels may emit `llm/models-updated` with no provider argument.
+  text.models.push(textModel('text', 'smart-2'))
+  ctx.emit('llm/models-updated')
+  await settle()
+  assert.deepEqual(
+    (await ctx.llm.listModels('guidedog-text')).map(model => model.id),
+    ['smart', 'smart-2'],
+  )
+
+  // No text-only model left: the variant route must be withdrawn.
+  text.models = [
+    { provider: 'text', id: 'smart-vision', name: 'Smart Vision', inputModalities: ['text', 'image'] },
+  ]
+  ctx.emit('settings/document-updated', 'llm-pi-ai', 3)
+  await settle()
+  assert.equal(ctx.llm.listProviders().some(provider => provider.id === 'guidedog-text'), false)
+
+  const chunks = await collect(ctx.llm.stream(request('guidedog-text', [image()])))
+  assert.equal(chunks.at(-1).reason.kind, 'error')
+  assert.equal(chunks.at(-1).reason.failure.code, 'NO_ADAPTER')
+
+  dispose()
+})

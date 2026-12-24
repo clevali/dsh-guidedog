@@ -19,6 +19,12 @@
  * 桥接。用户只需在模型选择器里选一次带（导盲犬）后缀的变体模型，
  * 选择器有记忆，之后无需再切。
  *
+ * 目录刷新：用户可见的模型列表随设置文档、凭据与 provider 拓扑变化。
+ * `llm/models-updated` 是最贴切的信号，但部分内核版本没有它、载荷也不
+ * 一致，所以这里按事件名注册并忽略参数，同时订阅宿主真正会发出的设置
+ * 文档与凭据事件（客户端模型选择器也订阅同一组），任何一次变化都会
+ * 重建变体，而不是等兜底重扫。
+ *
  * 原请求对象绝不被改动：loop 构建的请求按设计是深度冻结的，桥接器只
  * 构造全新副本——这是 `llm/stream` 瀑布事件文档写明的短路模式。
  *
@@ -49,6 +55,32 @@ type VisionImageRef = ImageBlock['attachment']
 const VARIANT_PREFIX = 'guidedog-'
 /** 变体在 provider 与模型名上追加的后缀。 */
 const VARIANT_SUFFIX = '（导盲犬）'
+
+/**
+ * 会让用户可见模型列表变化的宿主事件。
+ *
+ * - `llm/models-updated`：provider 自己宣告目录变化；部分内核版本没有该
+ *   事件，载荷也不统一（有的带 provider，有的不带），处理器只用它当提醒。
+ * - `llm/adapters-updated`：provider 拓扑变化（新增/移除路由）。
+ * - `settings/document-updated`：用户改设置文档——模型列表真正写入的地方。
+ * - `credentials/record-updated` / `credentials/reference-updated`：凭据变化
+ *   会让目录里的 provider 从「无可用模型」变为可用（或相反）。
+ *
+ * 客户端模型选择器订阅的正是这一组；插件按名字注册、完全忽略参数，
+ * 某个事件在旧内核上缺失时其余信号仍然生效。
+ */
+const CATALOG_EVENTS: readonly string[] = [
+  'llm/models-updated',
+  'llm/adapters-updated',
+  'settings/document-updated',
+  'credentials/record-updated',
+  'credentials/reference-updated',
+]
+
+/** 只按事件名注册的调用面：不依赖某一代内核的事件声明。 */
+interface CatalogEventHost {
+  on(name: string, listener: (...args: unknown[]) => void): () => void
+}
 
 /** 插件配置，激活时从行配置校验解析。 */
 export interface GuideDogConfig {
@@ -263,12 +295,21 @@ export function apply(ctx: Context, rawConfig: unknown): (() => void) | undefine
 
   const disposers: Array<() => void> = []
   disposers.push(ctx.on('llm/stream', (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>) => bridge(options, next)))
-  const invalidate = (): void => {
+  /** 任何目录变更信号都丢弃看图路由缓存并重建变体。 */
+  const invalidate = (reason: string): void => {
+    debug(`目录变更信号 ${reason}：刷新看图路由缓存与变体`)
     routeCache.value = undefined
     void reconcileVariants()
   }
-  disposers.push(ctx.on('llm/models-updated', invalidate))
-  disposers.push(ctx.on('llm/adapters-updated', invalidate))
+  const catalogEvents = ctx as unknown as CatalogEventHost
+  for (const name of CATALOG_EVENTS) {
+    try {
+      disposers.push(catalogEvents.on(name, () => invalidate(name)))
+    } catch (error) {
+      // 旧内核可能没有该事件；其余信号仍然可用，不能因此中断激活。
+      debug(`目录变更事件 ${name} 注册失败，跳过: ${String(error)}`)
+    }
+  }
 
   /** 目录签名：模型集合、名称或模态变化时重建变体适配器。 */
   function modelSignature(models: readonly LlmModelInfo[]): string {
